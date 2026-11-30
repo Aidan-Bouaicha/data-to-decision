@@ -1,0 +1,13 @@
+annee_test,regle,modele,proba_interdiction_2028,fg_dans_parc,diagnostics,cout_diagnostics_eur,fg_rates_regle,fg_rates_modele,fg_trouves_en_plus,loyers_perdus_regle_eur,loyers_perdus_modele_eur,gain_net_modele_eur,seuil_rentabilite_p
+2025,regle_sujet,foret_aleatoire,0.0,110.0,246,36870,90.2,40.9,49.3,0,0,-15000,0.0357
+2025,regle_sujet,foret_aleatoire,0.5,110.0,246,36870,90.2,40.9,49.3,384476,174161,195315,0.0357
+2025,regle_sujet,foret_aleatoire,1.0,110.0,246,36870,90.2,40.9,49.3,768951,348321,405630,0.0357
+2025,regle_equitable,foret_aleatoire,0.0,110.0,490,73560,40.5,17.0,23.5,0,0,-15000,0.0749
+2025,regle_equitable,foret_aleatoire,0.5,110.0,490,73560,40.5,17.0,23.5,172660,72590,85070,0.0749
+2025,regle_equitable,foret_aleatoire,1.0,110.0,490,73560,40.5,17.0,23.5,345320,145181,185139,0.0749
+2026,regle_sujet,foret_aleatoire,0.0,119.5,243,36465,96.9,47.8,49.1,0,0,-15000,0.0358
+2026,regle_sujet,foret_aleatoire,0.5,119.5,243,36465,96.9,47.8,49.1,413248,203771,194477,0.0358
+2026,regle_sujet,foret_aleatoire,1.0,119.5,243,36465,96.9,47.8,49.1,826497,407543,403954,0.0358
+2026,regle_equitable,foret_aleatoire,0.0,119.5,516,77325,40.8,21.3,19.5,0,0,-15000,0.0901
+2026,regle_equitable,foret_aleatoire,0.5,119.5,516,77325,40.8,21.3,19.5,174021,90780,68241,0.0901
+2026,regle_equitable,foret_aleatoire,1.0,119.5,516,77325,40.8,21.3,19.5,348042,181560,151481,0.0901

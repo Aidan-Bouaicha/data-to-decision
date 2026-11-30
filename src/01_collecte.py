@@ -8,7 +8,8 @@ Usage, depuis la racine du dépôt :
     python src/01_collecte.py --dept 29
 
 Sortie : data/raw/dpe_<DEPT>_raw_<AAAA-MM-JJ_HHhMM>.parquet (ignoré par Git).
-Extraction de référence du projet : 30/11/2026 à 15h56 UTC, 239 760 lignes.
+Extraction de référence du projet : 30/11/2026 à 18h58 UTC, 239 760 lignes, 27 colonnes
+(un premier extrait de 15h56, non conservé, donnait les mêmes chiffres de nettoyage).
 """
 import argparse
 import os
