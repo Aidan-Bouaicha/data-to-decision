@@ -16,7 +16,7 @@ Projet *Data to Decision* visant à aider un bailleur institutionnel (foncière 
   * **Calibration :** probabilité moyenne prédite de 12,1 % pour 11,0 % observé en 2025, et de 12,9 % pour 12,0 % en 2026 ; le décile le plus risqué est légèrement sous-estimé.
   * Détail par année, règle et modèle dans `outputs/metriques.csv`, courbe de 5 % à 30 % du parc signalé dans `outputs/courbe_alertes.csv`, calibration par décile dans `outputs/calibration.csv`.
 
-### Chiffrage des options (horizon 2027-2030)
+### Chiffrage des options (horizon : prochaine échéance de chaque bail, au plus tard 2033)
 `src/04_chiffrage.py` chiffre cinq options pour un parc type de **1 000 logements d'avant 1975**, avec les taux de F/G, le rappel et la précision mesurés sur les DPE de 2026 (2025 pour comparer). Toutes les hypothèses sont dans `params.yaml`, avec une valeur basse, centrale et haute, un statut (« source » : chiffre public cité ; « hypothèse » : choix du groupe) et leur source.
 
 **Options :** A ne rien faire ; B plan ciblé par le modèle (10 %, 15 % ou 25 % du parc signalé, et au même nombre d'alertes que chaque règle) ; C plan ciblé par la règle du sujet ; C' plan ciblé par la règle équitable ; D tout diagnostiquer.
@@ -25,7 +25,7 @@ Projet *Data to Decision* visant à aider un bailleur institutionnel (foncière 
 * F/G repéré : p × (coût de rénovation − aides + loyer × surface × mois perdus planifiés) ;
 * F/G non repéré : p × (coût de rénovation × (1 + surcoût d'urgence) − aides + loyer × surface × mois perdus en urgence).
 
-Les diagnostics sont certains ; l'outil et la conformité (registre RGPD, information des locataires, revue annuelle) ne concernent que B. Les surfaces sont les moyennes réelles des F/G d'avant 1975 (45,7 m² pour les appartements, 93,1 m² pour les maisons) et les loyers ceux de chaque type. La part des baux confrontés à l'interdiction avant 2030 vaut **q = 1 − 0,5 × (1 − r)³**, soit 0,69 / 0,74 / 0,79 pour une rotation annuelle des locataires r de 15 / 20 / 25 % (bail de 6 ans d'une personne morale, dont la moitié arrive à échéance en 3 ans) : elle est indiquée, mais n'entre pas dans la comparaison des coûts.
+Les diagnostics sont certains ; l'outil et la conformité (registre RGPD, information des locataires, revue annuelle) ne concernent que B. Leurs coûts récurrents sont comptés sur 4 ans : l'outil sert à la campagne de diagnostics 2027-2030, tandis que les rénovations qui suivent, jusqu'en 2033, n'en ont pas besoin. Les surfaces sont les moyennes réelles des F/G d'avant 1975 (45,7 m² pour les appartements, 93,1 m² pour les maisons) et les loyers ceux de chaque type. La part des baux confrontés à l'interdiction avant 2030 vaut **q = 1 − 0,5 × (1 − r)³**, soit 0,69 / 0,74 / 0,79 pour une rotation annuelle des locataires r de 15 / 20 / 25 % (bail de 6 ans d'une personne morale, dont la moitié arrive à échéance en 3 ans) : elle est indiquée, mais n'entre pas dans la comparaison des coûts.
 
 **Scénario central, DPE de 2026, p = 0,5** (coût pour le bailleur ; collectivité et locataires à 0 en central) :
 
@@ -66,6 +66,77 @@ Le surcoût d'urgence, les mois de loyer perdus, la probabilité p, l'outil et l
 
 Fichiers : `outputs/options.csv` (par année, scénario, option et partie, coûts ponctuels et récurrents séparés), `outputs/options_ecarts.csv`, `outputs/options_sensibilite.csv`, `outputs/options_bascule_p.csv`.
 
+### Où le modèle se trompe et sur quoi il s'appuie
+`src/05_analyse_erreurs.py` réutilise le modèle retenu sur 2024 (même découpage, mêmes réglages, aucun nouveau réglage), sur les logements d'avant 1975 uniquement.
+
+**Rappel par sous-groupe** (`outputs/erreurs_sous_groupes.csv`) : rappel du modèle à deux niveaux d'alerte, 15 % du parc signalé et le nombre d'alertes de la règle équitable. Les DPE de 2025 et de 2026 sont donnés séparément.
+
+| Sous-groupe | 15 % du parc (2025 / 2026) | Alertes de la règle équitable (2025 / 2026) |
+|---|---|---|
+| Ensemble | 50,2 % / 47,8 % | 84,5 % / 82,2 % |
+| Appartements | **8,6 % / 7,4 %** | **64,0 % / 59,8 %** |
+| Maisons | 74,2 % / 70,3 % | 96,4 % / 94,6 % |
+| Moins de 40 m² | **15,8 % / 10,6 %** | 83,1 % / **70,9 %** |
+| 40 m² et plus | 58,8 % / 56,0 % | 84,9 % / 84,7 % |
+| Rennes | **14,6 % / 12,3 %** | **73,8 % / 66,8 %** |
+| Reste du département | 64,8 % / 61,4 % | 88,9 % / 88,1 % |
+| Chauffage au fioul | 100 % / 100 % | 100 % / 100 % |
+| Chauffage électrique | **23,3 % / 20,3 %** | 79,8 % / 73,6 % |
+| Chauffage au gaz | **22,7 % / 20,8 %** | 75,2 % / 75,0 % |
+| Réseau de chaleur | **1,8 % / 0,0 %** | **13,0 % / 6,7 %** |
+
+En gras : plus de 10 points sous le rappel global. Le sous-groupe « autres énergies » compte moins de 30 F/G (26 en 2025, 21 en 2026) et il est marqué « peu fiable » dans le fichier.
+
+* **Les F/G manqués se concentrent sur quatre groupes.** Ce sont les appartements, les logements de moins de 40 m², ceux de Rennes et ceux chauffés par un réseau de chaleur (45 F/G en 2026, 54 en 2025). Les trois premiers se recoupent largement.
+* **À 15 % du parc, le modèle signale d'abord les maisons et les logements au fioul.** Pour ces groupes, le rappel atteint 70 à 100 %. Les logements chauffés à l'électricité ou au gaz sont aussi en retrait, avec 20 à 23 % de rappel.
+* **À 15 % du parc, le rappel bas est d'abord un effet de budget.** Le modèle signale en priorité les groupes où les F/G sont les plus fréquents. Sur les DPE de 2026, la part de F/G est de :
+  * 18,9 % chez les maisons et 51,8 % au fioul ;
+  * 7,2 % chez les appartements et 7,9 % à Rennes ;
+  * 9,3 % pour les moins de 40 m² et l'électricité, 11,2 % pour le gaz ;
+  * 1,6 % pour le réseau de chaleur.
+
+  Avec un budget de 15 %, les alertes partent donc d'abord vers les maisons et le fioul.
+* **Au nombre d'alertes de la règle équitable, l'écart se réduit, sauf pour le réseau de chaleur.** Écart au rappel global, 2025 puis 2026 :
+
+  | Sous-groupe | À 15 % du parc | Au nombre d'alertes de la règle équitable |
+  |---|---|---|
+  | Appartements | −42 / −40 points | −20 / −22 points |
+  | Rennes | −36 / −36 points | −11 / −15 points |
+  | Moins de 40 m² | −34 / −37 points | −1 / −11 points |
+  | Électricité | −27 / −28 points | −5 / −9 points |
+  | Gaz | −28 / −27 points | −9 / −7 points |
+  | Réseau de chaleur | −48 / −48 points | **−72 / −76 points** |
+
+  Pour le réseau de chaleur, l'écart s'aggrave : les F/G y sont trop rares pour que le modèle les signale.
+* **Conséquence :** dans un plan par tranches, les locataires des petits appartements, surtout à Rennes, seraient diagnostiqués en dernier. Ils resteraient plus longtemps dans un logement F/G.
+* **Correctif proposé (non chiffré) :** dans la première tranche, réserver une part des diagnostics aux appartements les mieux classés par le modèle.
+* **Ces groupes serviront à l'analyse des personnes désavantagées (étape 4.4).** Leurs locataires ont plus de chances de voir un F/G découvert tard, à l'échéance du bail. Ce sont des logements plus petits, plus souvent en ville et en immeuble.
+
+**Sur quoi le modèle s'appuie** (`outputs/importance_variables.csv`, figure `reports/figures/importance_variables.png`). C'est une importance par permutation, calculée sur la validation 2024 : baisse de la précision moyenne quand on mélange une variable, sur 10 répétitions. Les modèles sont entraînés sur les DPE de juillet 2021 à 2023.
+
+| Rang | Forêt aléatoire | Régression logistique |
+|---|---|---|
+| 1 | Énergie de chauffage (0,235) | Énergie de chauffage (0,237) |
+| 2 | Surface habitable (0,088) | Type de logement (0,147) |
+| 3 | Type de logement (0,043) | Surface habitable (0,102) |
+| 4 | Commune (0,029) | Hauteur sous plafond (0,030) |
+| 5 | Chauffage individuel ou collectif (0,026) | Chauffage individuel ou collectif (0,028) |
+| 6 | Période de construction (0,024) | Commune (0,018) |
+| 7 | Hauteur sous plafond (0,019) | Zone climatique (0,0001) |
+| 8 | Année de construction (0,006) | Période de construction (0,0001) |
+
+* **Les deux modèles s'appuient d'abord sur l'énergie de chauffage, puis sur le type de logement et la surface.** Ils ne s'appuient presque pas sur la période ou l'année de construction, puisque tous les logements étudiés datent d'avant 1975.
+* **Plus forts coefficients de la régression logistique :**
+  * le fioul fait monter le risque (+1,70) ;
+  * le chauffage mixte collectif-individuel (−1,53), le réseau de chaleur (−1,33), les appartements (−0,90), une plus grande surface (−0,80 par écart-type) et l'électricité (−0,74) le font baisser ;
+  * 8 des 15 plus forts coefficients concernent des communes particulières.
+
+  La liste complète des 15 coefficients, avec leur signe, est dans le fichier.
+
+**Prédictions agrégées pour le prototype** (`outputs/predictions_agregees.csv`) : test 2026, par commune × période de construction × énergie. Pour chaque case : nombre de logements, F/G observés, score moyen, et alertes au taux de 15 %.
+* **Regroupement des petites cases :** celles de moins de 10 logements sont regroupées dans « autres communes », pour la même période et la même énergie. Pour le réseau de chaleur, même ce regroupement reste sous 10 logements : ces cases sont ajoutées à la case « autres énergies » des autres communes, pour la même période.
+* **Contrôle :** le fichier compte 208 lignes, et aucune n'a moins de 10 logements (le script le vérifie). Aucune prédiction par logement n'est publiée.
+
 ### Résultats retirés
 Les premiers résultats (13,7 % de F/G, gain de +31,6 points de rappel, 351 618 € d'économies, seuil de rentabilité à 4,1 %) reposaient sur une cible mal calculée : le coefficient 1,7 était appliqué à toute la consommation dès que le chauffage principal était électrique, sans tenir compte de l'électricité des autres usages ni des seuils des logements de moins de 40 m². Ils sont retirés, ainsi que le graphique de rentabilité qui en découlait. La comparaison du modèle et des règles, puis le chiffrage, ont été refaits avec la cible corrigée (ci-dessus).
 
@@ -98,7 +169,8 @@ Le premier chiffrage refait avec la cible corrigée (environ 185 000 € et 151 
 * `src/01_collecte.py` : collecte d'un département via l'API de l'ADEME.
 * `src/02_nettoyage_cible.py` : nettoyage avec journal, cible 2027, contrôles et chiffres clés.
 * `src/03_modeles.py` : règles de référence, régression logistique et forêt aléatoire réglées sur 2024, test sur 2025 et 2026 au même nombre d'alertes, IC 95 % du gain (1 000 tirages) et calibration.
-* `src/04_chiffrage.py` : chiffrage des options A, B, C, C' et D sur 2027-2030 (scénarios bas, central et haut, sensibilité, valeurs de p où la recommandation change). Réutilise le modèle de `src/03` sans le modifier et vérifie qu'il retrouve les rappels de `outputs/courbe_alertes.csv` et `outputs/metriques.csv`.
+* `src/04_chiffrage.py` : chiffrage des options A, B, C, C' et D jusqu'à la prochaine échéance de chaque bail (scénarios bas, central et haut, sensibilité, valeurs de p où la recommandation change). Réutilise le modèle de `src/03` sans le modifier et vérifie qu'il retrouve les rappels de `outputs/courbe_alertes.csv` et `outputs/metriques.csv`.
+* `src/05_analyse_erreurs.py` : rappel et précision par sous-groupe, importance des variables sur la validation 2024, prédictions agrégées du test 2026 pour le prototype (cases d'au moins 10 logements).
 * `params.yaml` : hypothèses du chiffrage (valeur basse, centrale et haute, statut et source).
 * `outputs/` : fichiers agrégés produits par les scripts (journal de nettoyage, contrôles, parts de F/G, réglages, métriques, courbe d'alertes, calibration, verdict de la partie 2, options, écarts, sensibilité, bascules de p). Aucune prédiction par logement.
 * `notebooks/` : notebook d'exploration initial (ses résultats sont remplacés, voir son en-tête).
@@ -112,6 +184,7 @@ python src/01_collecte.py --dept 35        # environ 24 pages d'API, écrit data
 python src/02_nettoyage_cible.py           # écrit data/processed/ et outputs/
 python src/03_modeles.py                   # écrit les métriques, la courbe d'alertes et la calibration dans outputs/
 python src/04_chiffrage.py                 # lit params.yaml, écrit outputs/options*.csv et le graphique de sensibilité
+python src/05_analyse_erreurs.py           # écrit les erreurs par sous-groupe, l'importance des variables et les prédictions agrégées
 ```
 
 ## Limites connues
@@ -121,4 +194,7 @@ python src/04_chiffrage.py                 # lit params.yaml, écrit outputs/opt
 * **Année de construction :** absente dans 34,6 % des DPE, remplacée par la période de construction.
 * **Loyers :** ceux de Rennes Métropole, appliqués à tout le département ; ils surestiment probablement les loyers hors métropole.
 * **Coût de rénovation :** moyennes de rénovations d'ampleur (gain énergétique moyen de 65 à 69 %). Que ces travaux fassent sortir un logement de F/G est une hypothèse, pas un résultat du modèle.
+* Les montants ne sont pas actualisés : rénover en 2027 ou en 2032 coûte la même somme dans le calcul.
+* **Poids des communes dans la régression :** 8 des 15 plus forts coefficients de la régression logistique portent sur des communes particulières. La commune capte probablement le type de bâti local et la présence de réseaux de chaleur. Son poids reste modéré dans l'importance par permutation : 4e pour la forêt aléatoire, 6e pour la régression.
+* Le libellé "Électricité d'origine renouvelable utilisée dans le bâtiment" n'est pas corrigé dans le recalcul de la cible (cas très rare).
 * **Parc type :** le parc de 1 000 logements reprend la composition des logements d'avant 1975 diagnostiqués en 2026 (ou 2025), pas celle du parc réel du bailleur.

@@ -5,6 +5,8 @@
 cadre:
   parc_logements: 1000          # parc type de logements d'avant 1975
   horizon_annees: 4             # 2027 à 2030 : coûts récurrents comptés 4 fois (hypothese validée)
+  # L'outil sert à la campagne de diagnostics 2027-2030 ; les rénovations qui suivent, jusqu'à la
+  # prochaine échéance de chaque bail (au plus tard 2033), n'en ont pas besoin.
   annee_centrale: 2026          # taux de F/G, rappel et précision des DPE de 2026
   annee_comparaison: 2025
   part_baux_echeance_3_ans: 0.5 # bail de 6 ans d'une personne morale (loi du 6 juillet 1989, art. 10)
