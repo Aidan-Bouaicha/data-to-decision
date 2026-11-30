@@ -30,6 +30,7 @@ Sorties (agrégées, aucune donnée par logement) :
                                      extrêmes de la sensibilité
     outputs/options_sensibilite.csv  effet de chaque paramètre de bas à haut sur chaque écart
     outputs/options_bascule_p.csv    valeurs de p où la meilleure option change
+    outputs/options_taille_parc.csv  sensibilité à la taille du parc (paramètres au central, DPE de 2026)
     reports/figures/sensibilite_b_moins_a.png
 """
 import importlib.util
@@ -190,10 +191,11 @@ def main():
     metriques = pd.read_csv(os.path.join(OUTPUTS, "metriques.csv"))
     print(f"Modèle des options B : {modele} (contrôlé avec courbe_alertes.csv et metriques.csv)")
 
-    lignes, effectifs = [], {}
+    lignes, effectifs, alertes_par_annee = [], {}, {}
     for annee in (cadre["annee_centrale"], cadre["annee_comparaison"]):
         t = d[d["annee_dpe"] == annee]
         opts = alertes_options(t, probas[annee], courbe, metriques, modele, annee)
+        alertes_par_annee[annee] = (t, opts)
         effectifs[annee] = {o: comptes(t, a, parc) for o, a in opts.items()}
         scen = [(s, jeu(params, s), None) for s in SCENARIOS]
         if annee == cadre["annee_centrale"]:
@@ -282,6 +284,37 @@ def main():
     print(ecarts.to_string(index=False))
     print("\nMeilleure option selon p")
     print(bascule.to_string(index=False))
+
+    taille = taille_parc(params, cadre, surfaces, *alertes_par_annee[a_central], a_central)
+    print("\nSensibilité à la taille du parc (paramètres au central)")
+    print(taille.to_string(index=False))
+
+
+def taille_parc(params, cadre, surfaces, t, opts, annee):
+    """Économie de B (15 %) et de D par rapport à A, et p où B devient moins cher que A, selon N.
+    Seuls l'outil et la conformité ne dépendent pas de N : tout le reste est proportionnel au parc."""
+    lignes = []
+    for n in cadre["tailles_parc_sensibilite"]:
+        c = {o: comptes(t, opts[o], n) for o in ("A", "B_15", "D")}
+
+        def cout_bailleur(o, p):
+            th = jeu(params, "central", proba_interdiction=p)
+            return cout(c[o], th, cadre, surfaces, o.startswith("B"))["cout_bailleur"]
+
+        central = {o: cout_bailleur(o, params["parametres"]["proba_interdiction"]["central"]) for o in c}
+        # Coûts linéaires en p : B - A = a + b p, nul pour p = -a / b
+        a = cout_bailleur("B_15", 0.0) - cout_bailleur("A", 0.0)
+        b = (cout_bailleur("B_15", 1.0) - cout_bailleur("A", 1.0)) - a
+        fixe = cout(c["B_15"], jeu(params, "central"), cadre, surfaces, True)
+        lignes.append({"annee": annee, "parc_logements": n,
+                       "economie_B_15_vs_A": round(central["A"] - central["B_15"]),
+                       "economie_D_vs_A": round(central["A"] - central["D"]),
+                       "p_B_15_moins_cher_que_A": round(-a / b, 4) if b < 0 else np.nan,
+                       "cout_fixe_outil_conformite": round(fixe["outil_conformite_ponctuel"]
+                                                           + fixe["bailleur_recurrent_horizon"])})
+    res = pd.DataFrame(lignes)
+    res.to_csv(os.path.join(OUTPUTS, "options_taille_parc.csv"), index=False)
+    return res
 
 
 def figure_sensibilite(s, centre, annee):

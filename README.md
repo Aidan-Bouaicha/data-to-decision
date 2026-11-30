@@ -44,6 +44,10 @@ Les diagnostics sont certains ; l'outil et la conformité (registre RGPD, inform
 * **B à 51,5 % et D sont à égalité en central :** 22 k€ d'écart en faveur de D sur les DPE de 2026, moins que l'incertitude sur le coût de l'outil, et l'ordre s'inverse sur ceux de 2025 (B moins cher de 1 k€).
 * **Valeur du modèle, au même nombre d'alertes :** **+74 k€ (2026) et +91 k€ (2025) face à la règle équitable**, environ **+240 k€ face à la règle du sujet** (243 k€ et 240 k€) ; elle devient légèrement négative si p = 0 (−19 à −34 k€) : sans interdiction, personne ne rénove et le modèle coûte seulement son outil.
 * **Valeurs de p où la meilleure option change** (autres paramètres au central) : A jusqu'à p ≈ 10 % (9,7 % en 2026, 10,1 % en 2025) ; puis B, sur une part du parc de plus en plus large ; B à 51,5 % dès 23,7 à 24,1 % ; D au-delà de 38,1 % (2026) à 50,8 % (2025). Détail dans `outputs/options_bascule_p.csv`, y compris avec les autres paramètres au bas et au haut.
+* **Taille du parc** (`outputs/options_taille_parc.csv`, paramètres au central, DPE de 2026). Seul le coût de l'outil et de la conformité (25 200 €) ne dépend pas de la taille du parc : la valeur du modèle augmente donc avec N.
+  * **Seuil de p à partir duquel B à 15 % coûte moins cher que A :** 14,3 % pour 500 logements, 10,2 % pour 1 000 logements, 6,8 % pour 5 000 logements.
+  * **Économie de B à 15 % par rapport à A :** 108 k€, 241 k€ et 1 306 k€.
+  * **Ordre de grandeur de N = 1 000 :** la SCPI Kyaneos Pierre, SCPI résidentielle investie dans l'ancien en région, compte 4 918 lots et 635 actifs au 4e trimestre 2025 ([source](https://www.meilleurescpi.com/actualites/renovation-acquisitions-et-dividende-en-hausse-kyaneos-pierre-poursuit-son-developpement-au-t4-2025/)). 1 000 logements correspondent au parc type d'un bailleur de taille moyenne dans un département, soit environ un cinquième d'une SCPI nationale de ce type. C'est une hypothèse ancrée sur une source.
 
 **Recommandation par tranches**, tirée des valeurs de bascule :
 1. **Tout de suite :** diagnostiquer les **10 à 15 %** du parc les plus à risque selon le modèle (rentable dès p ≈ 10 %).
