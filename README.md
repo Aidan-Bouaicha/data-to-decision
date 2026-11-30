@@ -15,10 +15,61 @@ Projet *Data to Decision* visant à aider un bailleur institutionnel (foncière 
   * **Régression logistique quasi équivalente :** à moins d'un point de rappel de la forêt aléatoire sur les deux années ; un modèle simple et explicable suffit.
   * **Calibration :** probabilité moyenne prédite de 12,1 % pour 11,0 % observé en 2025, et de 12,9 % pour 12,0 % en 2026 ; le décile le plus risqué est légèrement sous-estimé.
   * Détail par année, règle et modèle dans `outputs/metriques.csv`, courbe de 5 % à 30 % du parc signalé dans `outputs/courbe_alertes.csv`, calibration par décile dans `outputs/calibration.csv`.
-* **Chiffrage financier** (`src/04_chiffrage.py`, `outputs/chiffrage.csv`) : pour un parc type de 1 000 logements d'avant 1975 et le même nombre de diagnostics que la règle équitable (490 en 2025, 516 en 2026), le modèle repère 23,5 F/G de plus (DPE de 2025) et 19,5 de plus (DPE de 2026). Si l'interdiction de louer de 2028 s'applique, cela évite environ **185 000 €** (2025) et **151 000 €** (2026) de loyers perdus, coût de l'outil déduit ; il est rentable dès que la probabilité que l'interdiction s'applique dépasse **7,5 %** (2025) à **9,0 %** (2026). Ces montants reposent sur les hypothèses du groupe, à confirmer par des devis locaux : 150 € par DPE, 10 mois de loyer perdus par F/G découvert trop tard (60 m² à 14,21 €/m²/mois, soit 8 526 €), 15 000 € pour l'outil. Graphique : `reports/figures/gain_modele_vs_regle_dpe35.png`.
+
+### Chiffrage des options (horizon 2027-2030)
+`src/04_chiffrage.py` chiffre cinq options pour un parc type de **1 000 logements d'avant 1975**, avec les taux de F/G, le rappel et la précision mesurés sur les DPE de 2026 (2025 pour comparer). Toutes les hypothèses sont dans `params.yaml`, avec une valeur basse, centrale et haute, un statut (« source » : chiffre public cité ; « hypothèse » : choix du groupe) et leur source.
+
+**Options :** A ne rien faire ; B plan ciblé par le modèle (10 %, 15 % ou 25 % du parc signalé, et au même nombre d'alertes que chaque règle) ; C plan ciblé par la règle du sujet ; C' plan ciblé par la règle équitable ; D tout diagnostiquer.
+
+**Formule :** chaque F/G finit par être confronté à l'interdiction à la prochaine échéance de son bail (renouvellement, reconduction ou départ du locataire). Avec la probabilité p que l'interdiction s'applique, il est alors rénové :
+* F/G repéré : p × (coût de rénovation − aides + loyer × surface × mois perdus planifiés) ;
+* F/G non repéré : p × (coût de rénovation × (1 + surcoût d'urgence) − aides + loyer × surface × mois perdus en urgence).
+
+Les diagnostics sont certains ; l'outil et la conformité (registre RGPD, information des locataires, revue annuelle) ne concernent que B. Les surfaces sont les moyennes réelles des F/G d'avant 1975 (45,7 m² pour les appartements, 93,1 m² pour les maisons) et les loyers ceux de chaque type. La part des baux confrontés à l'interdiction avant 2030 vaut **q = 1 − 0,5 × (1 − r)³**, soit 0,69 / 0,74 / 0,79 pour une rotation annuelle des locataires r de 15 / 20 / 25 % (bail de 6 ans d'une personne morale, dont la moitié arrive à échéance en 3 ans) : elle est indiquée, mais n'entre pas dans la comparaison des coûts.
+
+**Scénario central, DPE de 2026, p = 0,5** (coût pour le bailleur ; collectivité et locataires à 0 en central) :
+
+| Option | Alertes | F/G repérés / non repérés | Diagnostics | Coût bailleur | Économie par rapport à A |
+|---|---|---|---|---|---|
+| A ne rien faire | 0 | 0 / 119 | 0 € | 4 236 k€ | — |
+| B à 10 % du parc | 100 | 48 / 71 | 24 k€ | 4 030 k€ | 206 k€ |
+| B à 15 % | 150 | 57 / 62 | 36 k€ | 3 995 k€ | 241 k€ |
+| B à 25 % | 250 | 73 / 47 | 59 k€ | 3 941 k€ | 295 k€ |
+| B au nombre d'alertes de C (24,3 %) | 243 | 72 / 48 | 58 k€ | 3 944 k€ | 292 k€ |
+| B au nombre d'alertes de C' (51,5 %) | 515 | 98 / 21 | 115 k€ | 3 879 k€ | 356 k€ |
+| C règle du sujet | 243 | 23 / 97 | 46 k€ | 4 187 k€ | 49 k€ |
+| C' règle équitable | 515 | 79 / 41 | 112 k€ | 3 953 k€ | 283 k€ |
+| D tout diagnostiquer | 1 000 | 119 / 0 | 211 k€ | 3 857 k€ | 379 k€ |
+
+* **B à 51,5 % et D sont à égalité en central :** 22 k€ d'écart en faveur de D sur les DPE de 2026, moins que l'incertitude sur le coût de l'outil, et l'ordre s'inverse sur ceux de 2025 (B moins cher de 1 k€).
+* **Valeur du modèle, au même nombre d'alertes :** **+74 k€ (2026) et +91 k€ (2025) face à la règle équitable**, environ **+240 k€ face à la règle du sujet** (243 k€ et 240 k€) ; elle devient légèrement négative si p = 0 (−19 à −34 k€) : sans interdiction, personne ne rénove et le modèle coûte seulement son outil.
+* **Valeurs de p où la meilleure option change** (autres paramètres au central) : A jusqu'à p ≈ 10 % (9,7 % en 2026, 10,1 % en 2025) ; puis B, sur une part du parc de plus en plus large ; B à 51,5 % dès 23,7 à 24,1 % ; D au-delà de 38,1 % (2026) à 50,8 % (2025). Détail dans `outputs/options_bascule_p.csv`, y compris avec les autres paramètres au bas et au haut.
+
+**Recommandation par tranches**, tirée des valeurs de bascule :
+1. **Tout de suite :** diagnostiquer les **10 à 15 %** du parc les plus à risque selon le modèle (rentable dès p ≈ 10 %).
+2. **Si la loi qui supprime les interdictions n'est pas adoptée (p > 24 %) :** élargir à **environ 50 %** du parc.
+3. **Si l'interdiction est confirmée (p > 38 à 51 %) :** tout diagnostiquer.
+
+Dans chaque tranche, l'ordre suit le score du modèle, puis la date de fin de bail. Un DPE valide est de toute façon obligatoire pour relouer ; le modèle sert à fixer l'ordre des diagnostics et des travaux.
+
+**Sensibilité :** `reports/figures/sensibilite_b_moins_a.png` montre l'effet de chaque paramètre, de sa valeur basse à sa valeur haute, sur B (15 %) moins A. B moins A vaut −241 k€ en central et ne devient positif que si p = 0 ; après p, ce sont le surcoût d'urgence et les mois perdus en urgence qui pèsent le plus ; les aides n'ont pas d'effet sur l'écart (elles réduisent toutes les options de la même façon). Les loyers par époque de construction (test à part, ligne `central_loyer_par_epoque`) augmentent les coûts de 5 à 24 k€ selon l'option, sans changer le classement.
+
+**Locataires :** rien n'est monétisé sans source (0 € en central, travaux planifiés entre deux baux dans un logement vide). Effets qualitatifs : déménagement forcé si le bail n'est pas renouvelé, travaux en site occupé, factures d'énergie élevées tant que le logement n'est pas rénové.
+
+**Principales sources** (détail et statut de chaque valeur dans `params.yaml`) :
+* **Coût de rénovation :** 41 500 / 59 474 / 64 167 € (SDES, aides de l'Anah à la rénovation d'ampleur en 2024 ; bilan Anah 2025 de MaPrimeRénov' parcours accompagné ; propriétaires bailleurs Loc'Avantages 2024 d'après le SDES).
+* **Prix du DPE :** 155 à 268 € selon le type de logement (Kiwidiag, data.gouv.fr, MoneyVox).
+* **Loyers :** ADIL 35, observatoire local des loyers, Rennes Métropole 2025, 1er quartile, médiane et 3e quartile par type.
+* **Aides :** 0 € en central, car un bailleur personne morale n'a pas droit à MaPrimeRénov'. La valeur haute (22 458 €) correspond à Loc'Avantages, qui impose un loyer plafonné.
+
+Le surcoût d'urgence, les mois de loyer perdus, la probabilité p, l'outil et la conformité sont des hypothèses du groupe.
+
+Fichiers : `outputs/options.csv` (par année, scénario, option et partie, coûts ponctuels et récurrents séparés), `outputs/options_ecarts.csv`, `outputs/options_sensibilite.csv`, `outputs/options_bascule_p.csv`.
 
 ### Résultats retirés
 Les premiers résultats (13,7 % de F/G, gain de +31,6 points de rappel, 351 618 € d'économies, seuil de rentabilité à 4,1 %) reposaient sur une cible mal calculée : le coefficient 1,7 était appliqué à toute la consommation dès que le chauffage principal était électrique, sans tenir compte de l'électricité des autres usages ni des seuils des logements de moins de 40 m². Ils sont retirés, ainsi que le graphique de rentabilité qui en découlait. La comparaison du modèle et des règles, puis le chiffrage, ont été refaits avec la cible corrigée (ci-dessus).
+
+Le premier chiffrage refait avec la cible corrigée (environ 185 000 € et 151 000 € de gain face à la règle équitable, rentable dès 7,5 à 9,0 % de probabilité, `outputs/chiffrage.csv` et `gain_modele_vs_regle_dpe35.png`) est aussi retiré : il reposait sur une surface de 60 m² et un loyer sans source locale, et ne comptait que les loyers perdus. Il est remplacé par le chiffrage des options.
 
 ## Journal des hypothèses
 | Date | Changement | Justification |
@@ -28,6 +79,8 @@ Les premiers résultats (13,7 % de F/G, gain de +31,6 points de rappel, 351 618 
 | 30/11/2026 | Seconde partie inchangée : au même nombre d'alertes, le modèle repère au moins 10 points de rappel de plus que la règle, sur 2025 et sur 2026 | À tester avec la cible corrigée |
 | 30/11/2026 | **Partie 2 confirmée** | Au même nombre d'alertes que la règle équitable, le modèle gagne +21,3 points de rappel en 2025 (IC 95 % : 19,2 à 23,6) et +16,4 points en 2026 (IC 95 % : 14,1 à 18,9), au-dessus du seuil de 10 points les deux années. La règle du sujet fait moins bien que le hasard (précision sous la part de F/G de l'année) |
 | 30/11/2026 | Chiffrage refait avec la cible corrigée | Face à la règle équitable, gain net d'environ 185 000 € (2025) et 151 000 € (2026) pour 1 000 logements anciens si l'interdiction s'applique ; rentable au-delà de 7,5 % à 9,0 % de probabilité d'application. Remplace l'ancien chiffrage (351 618 €, 4,1 %), faux |
+| 30/11/2026 | Chiffrage des options A, B, C, C', D (`params.yaml`, sources et statuts) | Remplace le chiffrage précédent (surface de 60 m², loyer sans source locale, loyers perdus seulement) |
+| 30/11/2026 | **Correction de la formule de coût** | Ancienne version : rénovation des F/G repérés comptée sans tenir compte de p, et rénovations après 2030 oubliées (seule la part q des baux arrivant à échéance avant 2030 était comptée pour les F/G non repérés), ce qui faisait de « ne rien faire » l'option la moins chère pour tout p. Nouvelle version : chaque F/G est confronté à l'interdiction à la prochaine échéance de son bail et rénové avec la probabilité p, repéré ou non ; q est seulement indiqué |
 
 ## Données
 | Source | Producteur | Licence | Extraction | Contenu |
@@ -45,8 +98,9 @@ Les premiers résultats (13,7 % de F/G, gain de +31,6 points de rappel, 351 618 
 * `src/01_collecte.py` : collecte d'un département via l'API de l'ADEME.
 * `src/02_nettoyage_cible.py` : nettoyage avec journal, cible 2027, contrôles et chiffres clés.
 * `src/03_modeles.py` : règles de référence, régression logistique et forêt aléatoire réglées sur 2024, test sur 2025 et 2026 au même nombre d'alertes, IC 95 % du gain (1 000 tirages) et calibration.
-* `src/04_chiffrage.py` : gain net du modèle face aux règles selon la probabilité que l'interdiction de 2028 s'applique, à partir de `outputs/metriques.csv` et des hypothèses de coût du groupe.
-* `outputs/` : fichiers agrégés produits par les scripts (journal de nettoyage, contrôles, parts de F/G, réglages, métriques, courbe d'alertes, calibration, verdict de la partie 2, chiffrage). Aucune prédiction par logement.
+* `src/04_chiffrage.py` : chiffrage des options A, B, C, C' et D sur 2027-2030 (scénarios bas, central et haut, sensibilité, valeurs de p où la recommandation change). Réutilise le modèle de `src/03` sans le modifier et vérifie qu'il retrouve les rappels de `outputs/courbe_alertes.csv` et `outputs/metriques.csv`.
+* `params.yaml` : hypothèses du chiffrage (valeur basse, centrale et haute, statut et source).
+* `outputs/` : fichiers agrégés produits par les scripts (journal de nettoyage, contrôles, parts de F/G, réglages, métriques, courbe d'alertes, calibration, verdict de la partie 2, options, écarts, sensibilité, bascules de p). Aucune prédiction par logement.
 * `notebooks/` : notebook d'exploration initial (ses résultats sont remplacés, voir son en-tête).
 * `reports/figures/` : graphiques produits par les scripts.
 * `data/` : dossiers locaux ignorés par Git (RGPD et poids des fichiers).
@@ -57,7 +111,7 @@ pip install -r requirements.txt
 python src/01_collecte.py --dept 35        # environ 24 pages d'API, écrit data/raw/
 python src/02_nettoyage_cible.py           # écrit data/processed/ et outputs/
 python src/03_modeles.py                   # écrit les métriques, la courbe d'alertes et la calibration dans outputs/
-python src/04_chiffrage.py                 # écrit outputs/chiffrage.csv et le graphique de reports/figures/
+python src/04_chiffrage.py                 # lit params.yaml, écrit outputs/options*.csv et le graphique de sensibilité
 ```
 
 ## Limites connues
@@ -65,3 +119,6 @@ python src/04_chiffrage.py                 # écrit outputs/chiffrage.csv et le 
 * **Estimation conventionnelle :** l'étiquette DPE estime une consommation standardisée, pas la consommation réelle.
 * **Ruptures de méthode :** seuils des petites surfaces en juillet 2024, coefficient électricité à 1,9 en janvier 2026 puis à 1,7 en janvier 2027.
 * **Année de construction :** absente dans 34,6 % des DPE, remplacée par la période de construction.
+* **Loyers :** ceux de Rennes Métropole, appliqués à tout le département ; ils surestiment probablement les loyers hors métropole.
+* **Coût de rénovation :** moyennes de rénovations d'ampleur (gain énergétique moyen de 65 à 69 %). Que ces travaux fassent sortir un logement de F/G est une hypothèse, pas un résultat du modèle.
+* **Parc type :** le parc de 1 000 logements reprend la composition des logements d'avant 1975 diagnostiqués en 2026 (ou 2025), pas celle du parc réel du bailleur.
