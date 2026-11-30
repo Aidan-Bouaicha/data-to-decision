@@ -4,6 +4,14 @@
 
 cadre:
   parc_logements: 1000          # parc type de logements d'avant 1975
+  parc_logements_statut: hypothese ancrée sur une source
+  parc_logements_source: >-
+    Ordre de grandeur : SCPI Kyaneos Pierre, SCPI résidentielle investie dans l'ancien en région,
+    4 918 lots et 635 actifs au 4e trimestre 2025
+    (https://www.meilleurescpi.com/actualites/renovation-acquisitions-et-dividende-en-hausse-kyaneos-pierre-poursuit-son-developpement-au-t4-2025/).
+    1 000 logements = parc type d'un bailleur de taille moyenne dans un département, environ un
+    cinquième d'une SCPI nationale de ce type.
+  tailles_parc_sensibilite: [500, 1000, 5000]  # test de sensibilité (outputs/options_taille_parc.csv)
   horizon_annees: 4             # 2027 à 2030 : coûts récurrents comptés 4 fois (hypothese validée)
   # L'outil sert à la campagne de diagnostics 2027-2030 ; les rénovations qui suivent, jusqu'à la
   # prochaine échéance de chaque bail (au plus tard 2033), n'en ont pas besoin.
