@@ -1,0 +1,4 @@
+# Data
+
+- `notebooks/` contains the data preparation notebook.
+- `processed/` contains its cleaned dataset and generated commune-level CSV outputs.
