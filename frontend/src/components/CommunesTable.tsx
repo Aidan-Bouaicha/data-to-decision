@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Commune } from '../types';
-import { Search, ArrowUpDown, MapPin, Wrench, FileSearch } from 'lucide-react';
+import { Search, ArrowUpDown, MapPin, Wrench, FileSearch, CheckCircle2, Download } from 'lucide-react';
 
 interface CommunesTableProps {
   communes: Commune[];
@@ -18,8 +18,8 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
   setViewMode
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterPriorite, setFilterPriorite] = useState<string>('all');
-  const [sortField, setSortField] = useState<'passoires_connues' | 'a_diagnostiquer' | 'logements' | 'taux'>('passoires_connues');
+  const [filterStatut, setFilterStatut] = useState<string>('all');
+  const [sortField, setSortField] = useState<'passoires_connues' | 'a_diagnostiquer' | 'logements' | 'taux' | 'surface'>('passoires_connues');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const filteredCommunes = communes
@@ -27,10 +27,10 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
       const matchSearch = c.nom.toLowerCase().includes(searchTerm.toLowerCase());
       if (!matchSearch) return false;
       if (viewMode === 'neotoa') {
-        if (filterPriorite === 'renover') return c.neotoa_passoires_connues > 0;
-        if (filterPriorite === 'diagnostiquer') return c.neotoa_a_diagnostiquer > 0 && c.neotoa_passoires_connues === 0;
-        if (filterPriorite === 'conforme') return c.neotoa_passoires_connues === 0 && c.neotoa_a_diagnostiquer === 0 && c.neotoa_logements > 0;
-        return c.neotoa_logements > 0; // par défaut seulement communes avec logements Néotoa
+        if (filterStatut === 'renover') return c.statut_recommande === 'À rénover';
+        if (filterStatut === 'auditer') return c.statut_recommande === 'À auditer';
+        if (filterStatut === 'suivre') return c.statut_recommande === 'À suivre';
+        return c.neotoa_logements > 0;
       }
       return true;
     })
@@ -47,6 +47,9 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
         } else if (sortField === 'logements') {
           valA = a.neotoa_logements;
           valB = b.neotoa_logements;
+        } else if (sortField === 'surface') {
+          valA = a.surface_a_renover_m2;
+          valB = b.surface_a_renover_m2;
         } else {
           valA = a.neotoa_passoires_attendues;
           valB = b.neotoa_passoires_attendues;
@@ -67,7 +70,7 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
       return sortOrder === 'desc' ? valB - valA : valA - valB;
     });
 
-  const handleSort = (field: 'passoires_connues' | 'a_diagnostiquer' | 'logements' | 'taux') => {
+  const handleSort = (field: 'passoires_connues' | 'a_diagnostiquer' | 'logements' | 'taux' | 'surface') => {
     if (sortField === field) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
@@ -76,17 +79,55 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
     }
   };
 
+  const exportCSV = () => {
+    const headers = viewMode === 'neotoa'
+      ? ['Commune', 'Code_INSEE', 'Logements_Neotoa', 'Passoires_a_renover_FG', 'Logements_a_auditer', 'Passoires_attendues_sans_DPE', 'Surface_a_renover_m2', 'Statut']
+      : ['Commune', 'Code_INSEE', 'Logements_anciens_avant_1975', 'Passoires_FG_estimees', 'Part_passoires_pct'];
+
+    const rows = filteredCommunes.map((c) => {
+      if (viewMode === 'neotoa') {
+        return [
+          `"${c.nom}"`,
+          c.code_insee || '',
+          c.neotoa_logements,
+          c.neotoa_passoires_connues,
+          c.neotoa_a_diagnostiquer,
+          c.neotoa_passoires_attendues,
+          c.surface_a_renover_m2,
+          `"${c.statut_recommande}"`
+        ];
+      } else {
+        return [
+          `"${c.nom}"`,
+          c.code_insee || '',
+          Math.round(c.total_logements_anciens),
+          c.passoires_estimees_global,
+          c.part_passoires_global_pct
+        ];
+      }
+    });
+
+    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(';'), ...rows.map(e => e.join(';'))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `dpe_35_${viewMode}_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col h-full overflow-hidden">
-      {/* En-tête des filtres */}
-      <div className="p-4 border-b border-slate-200 space-y-3">
+    <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs flex flex-col h-full overflow-hidden">
+      {/* En-tête des filtres et export */}
+      <div className="p-4 border-b border-slate-200/90 space-y-3">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex rounded-lg bg-slate-100 p-1 border border-slate-200">
             <button
               onClick={() => setViewMode('neotoa')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
                 viewMode === 'neotoa'
-                  ? 'bg-white text-cyan-800 shadow-xs'
+                  ? 'bg-white text-eco-800 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -96,7 +137,7 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
               onClick={() => setViewMode('departement')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
                 viewMode === 'departement'
-                  ? 'bg-white text-cyan-800 shadow-xs'
+                  ? 'bg-white text-eco-800 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -104,57 +145,79 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
             </button>
           </div>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Rechercher une commune..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-cyan-500 focus:bg-white"
-            />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-56">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Rechercher une commune..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-eco-600 focus:bg-white"
+              />
+            </div>
+
+            <button
+              onClick={exportCSV}
+              title="Exporter les données filtrées en CSV"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-eco-50 hover:bg-eco-100 text-eco-800 border border-eco-300/80 rounded-lg text-xs font-bold transition-colors shadow-2xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5 text-eco-700" />
+              <span>Export CSV</span>
+            </button>
           </div>
         </div>
 
+        {/* Boutons de filtre par statut */}
         {viewMode === 'neotoa' && (
-          <div className="flex items-center gap-2 pt-1 text-xs">
-            <span className="text-slate-500 font-medium">Filtrer par priorité :</span>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+            <span className="text-slate-500 font-medium mr-1">Statut :</span>
             <button
-              onClick={() => setFilterPriorite('all')}
+              onClick={() => setFilterStatut('all')}
               className={`px-2.5 py-1 rounded-full text-xs font-medium ${
-                filterPriorite === 'all'
+                filterStatut === 'all'
                   ? 'bg-slate-800 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              Toutes
+              Tous
             </button>
             <button
-              onClick={() => setFilterPriorite('renover')}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 ${
-                filterPriorite === 'renover'
+              onClick={() => setFilterStatut('renover')}
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 ${
+                filterStatut === 'renover'
                   ? 'bg-red-600 text-white'
-                  : 'bg-red-50 text-red-700 hover:bg-red-100'
+                  : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
               }`}
             >
-              <Wrench className="h-3 w-3" /> P1 - À rénover
+              <Wrench className="h-3 w-3" /> À rénover
             </button>
             <button
-              onClick={() => setFilterPriorite('diagnostiquer')}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 ${
-                filterPriorite === 'diagnostiquer'
+              onClick={() => setFilterStatut('auditer')}
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 ${
+                filterStatut === 'auditer'
                   ? 'bg-amber-600 text-white'
-                  : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                  : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
               }`}
             >
-              <FileSearch className="h-3 w-3" /> P2 - À diagnostiquer
+              <FileSearch className="h-3 w-3" /> À auditer
+            </button>
+            <button
+              onClick={() => setFilterStatut('suivre')}
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 ${
+                filterStatut === 'suivre'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
+              }`}
+            >
+              <CheckCircle2 className="h-3 w-3" /> À suivre
             </button>
           </div>
         )}
       </div>
 
       {/* Tableau scrollable */}
-      <div className="overflow-x-auto max-h-[460px] overflow-y-auto divide-y divide-slate-100 text-xs">
+      <div className="overflow-x-auto max-h-[440px] overflow-y-auto divide-y divide-slate-100 text-xs">
         <table className="w-full text-left border-collapse">
           <thead className="bg-slate-50 sticky top-0 z-10 text-slate-600 font-semibold border-b border-slate-200">
             <tr>
@@ -166,7 +229,7 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                     onClick={() => handleSort('logements')}
                   >
                     <div className="flex items-center gap-1">
-                      Logements Néotoa <ArrowUpDown className="h-3 w-3" />
+                      Parc Néotoa <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
                   <th
@@ -174,19 +237,26 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                     onClick={() => handleSort('passoires_connues')}
                   >
                     <div className="flex items-center gap-1">
-                      P1 - Passoires à rénover <ArrowUpDown className="h-3 w-3" />
+                      Passoires F/G <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
                   <th
-                    className="py-2.5 px-3 cursor-pointer hover:bg-slate-100 text-amber-700"
+                    className="py-2.5 px-3 cursor-pointer hover:bg-slate-100 text-amber-800"
                     onClick={() => handleSort('a_diagnostiquer')}
                   >
                     <div className="flex items-center gap-1">
-                      P2 - À diagnostiquer <ArrowUpDown className="h-3 w-3" />
+                      À auditer <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="py-2.5 px-3">Passoires attendues</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
+                  <th
+                    className="py-2.5 px-3 cursor-pointer hover:bg-slate-100 text-slate-700"
+                    onClick={() => handleSort('surface')}
+                  >
+                    <div className="flex items-center gap-1">
+                      Surface (m²) <ArrowUpDown className="h-3 w-3" />
+                    </div>
+                  </th>
+                  <th className="py-2.5 px-3">Statut</th>
                 </>
               ) : (
                 <>
@@ -203,7 +273,7 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                     onClick={() => handleSort('passoires_connues')}
                   >
                     <div className="flex items-center gap-1">
-                      Passoires F/G estimées <ArrowUpDown className="h-3 w-3" />
+                      Passoires estimées <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
                   <th
@@ -211,7 +281,7 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                     onClick={() => handleSort('taux')}
                   >
                     <div className="flex items-center gap-1">
-                      Taux passoires (%) <ArrowUpDown className="h-3 w-3" />
+                      Taux risque FG <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
                   <th className="py-2.5 px-3 text-right">Action</th>
@@ -227,12 +297,12 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                   key={commune.nom}
                   onClick={() => onSelectCommune(commune)}
                   className={`hover:bg-slate-50 transition-colors cursor-pointer ${
-                    isSelected ? 'bg-cyan-50/70 font-medium' : ''
+                    isSelected ? 'bg-eco-50/70 font-medium' : ''
                   }`}
                 >
                   <td className="py-2.5 px-3 font-medium text-slate-800 flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                    <span>{commune.nom}</span>
+                    <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate max-w-[130px]">{commune.nom}</span>
                   </td>
 
                   {viewMode === 'neotoa' ? (
@@ -247,7 +317,7 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                           <span className="text-slate-400 font-normal">0</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-amber-700">
+                      <td className="py-2.5 px-3 font-semibold text-amber-800">
                         {commune.neotoa_a_diagnostiquer > 0 ? (
                           <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">
                             {commune.neotoa_a_diagnostiquer}
@@ -257,18 +327,20 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-slate-600 font-medium">
-                        ~{commune.neotoa_passoires_attendues}
+                        {commune.surface_a_renover_m2 > 0 ? `${Math.round(commune.surface_a_renover_m2)} m²` : '-'}
                       </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectCommune(commune);
-                          }}
-                          className="px-2.5 py-1 text-xs bg-slate-100 hover:bg-cyan-100 text-cyan-800 rounded-md transition-colors font-medium"
+                      <td className="py-2.5 px-3">
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-bold text-2xs whitespace-nowrap ${
+                            commune.statut_recommande === 'À rénover'
+                              ? 'bg-red-100 text-red-800'
+                              : commune.statut_recommande === 'À auditer'
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
                         >
-                          Voir carte
-                        </button>
+                          {commune.statut_recommande}
+                        </span>
                       </td>
                     </>
                   ) : (
@@ -286,7 +358,7 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                               ? 'bg-red-100 text-red-800'
                               : commune.part_passoires_global_pct >= 14
                               ? 'bg-orange-100 text-orange-800'
-                              : 'bg-blue-100 text-blue-800'
+                              : 'bg-emerald-100 text-emerald-800'
                           }`}
                         >
                           {commune.part_passoires_global_pct}%
@@ -298,9 +370,9 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
                             e.stopPropagation();
                             onSelectCommune(commune);
                           }}
-                          className="px-2.5 py-1 text-xs bg-slate-100 hover:bg-cyan-100 text-cyan-800 rounded-md transition-colors font-medium"
+                          className="px-2.5 py-1 text-2xs bg-slate-100 hover:bg-eco-100 text-eco-800 rounded-md transition-colors font-semibold"
                         >
-                          Voir carte
+                          Carte
                         </button>
                       </td>
                     </>
@@ -312,9 +384,9 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
         </table>
       </div>
 
-      <div className="p-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex justify-between items-center">
+      <div className="p-3 bg-slate-50 border-t border-slate-200/90 text-2xs text-slate-500 flex justify-between items-center">
         <span>{filteredCommunes.length} communes affichées</span>
-        <span className="italic">Cliquez sur une ligne pour centrer la carte</span>
+        <span className="italic">Sélectionnez une ligne pour centrer la carte</span>
       </div>
     </div>
   );

@@ -31,8 +31,13 @@ class CommuneItem(BaseModel):
     neotoa_passoires_connues: int
     neotoa_a_diagnostiquer: int
     neotoa_passoires_attendues: float
+    surface_a_renover_m2: float
+    statut_recommande: str
     priorite_neotoa: str
 
 class KPIsResponse(BaseModel):
     departement: Dict[str, Any]
     neotoa: Dict[str, Any]
+    calendrier_loi: List[Dict[str, Any]]
+    repartition_dpe_neotoa: List[Dict[str, Any]]
+    impact_inaction: Dict[str, Any]

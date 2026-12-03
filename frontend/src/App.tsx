@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Navbar } from './components/Navbar';
+import { RegulatoryTimeline } from './components/RegulatoryTimeline';
 import { KPICards } from './components/KPICards';
 import { CommunesTable } from './components/CommunesTable';
 import { InteractiveMap } from './components/InteractiveMap';
@@ -41,14 +42,14 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50/60 font-sans">
       <Navbar currentTab={currentTab} setCurrentTab={setCurrentTab} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {isLoading && !kpis && (
           <div className="flex items-center justify-center py-20 text-slate-500">
-            <RefreshCw className="h-6 w-6 animate-spin text-cyan-600 mr-2" />
-            <span className="text-sm font-medium">Chargement des données DPE &amp; Néotoa...</span>
+            <RefreshCw className="h-6 w-6 animate-spin text-eco-700 mr-2" />
+            <span className="text-sm font-semibold">Chargement des données DPE &amp; Néotoa...</span>
           </div>
         )}
 
@@ -68,20 +69,25 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {currentTab === 'dashboard' && (
+        {currentTab === 'dashboard' && kpis && (
           <div className="space-y-6">
+            {/* Frise chronologique & Statut d'urgence Néotoa */}
+            <RegulatoryTimeline kpis={kpis} />
+
+            {/* Cartes KPI enrichies */}
             <KPICards kpis={kpis} />
 
+            {/* Cartographie et Tableau interactif */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Carte interactive */}
               <div className="lg:col-span-7">
                 <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                    Cartographie interactive — {viewMode === 'neotoa' ? 'Priorités Néotoa' : 'Département 35'}
+                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Cartographie — {viewMode === 'neotoa' ? 'Priorités d’intervention Néotoa' : 'Département 35'}
                   </h3>
                   {selectedCommune && (
-                    <span className="text-xs bg-cyan-100 text-cyan-800 px-2.5 py-0.5 rounded-full font-medium">
-                      Sélectionnée : {selectedCommune.nom}
+                    <span className="text-2xs bg-eco-100 text-eco-800 px-2.5 py-0.5 rounded-full font-bold">
+                      Commune : {selectedCommune.nom}
                     </span>
                   )}
                 </div>
@@ -93,7 +99,7 @@ export const App: React.FC = () => {
                 />
               </div>
 
-              {/* Tableau interactif */}
+              {/* Tableau interactif avec export CSV */}
               <div className="lg:col-span-5 h-[540px]">
                 <CommunesTable
                   communes={communes}
@@ -116,8 +122,12 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      <footer className="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
-        <p>Projet Data to Decision &bull; Analyse DPE Ille-et-Vilaine (35) &bull; Sources : ADEME, BDNB (CSTB), DGFiP</p>
+      {/* Footer épuré minimaliste sans la phrase */}
+      <footer className="bg-white border-t border-slate-200 py-3 text-center text-2xs text-slate-400">
+        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
+          <span className="font-semibold text-slate-500">Néotoa &bull; DPE 35</span>
+          <span>Horizon 2027 / 2028</span>
+        </div>
       </footer>
     </div>
   );

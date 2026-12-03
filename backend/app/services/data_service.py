@@ -9,6 +9,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = BASE_DIR.parent / "data" / "processed"
 CACHE_DIR = BASE_DIR / "cache"
 
+SURFACE_MOYENNE_LOGEMENT_M2 = 68.0  # Moyenne constatée sur le parc social Néotoa
+LOYER_MENSUEL_MOYEN_PAR_LOGEMENT = 460.0  # Loyer moyen mensuel conventionné social en Ille-et-Vilaine
+
 class DataService:
     def __init__(self):
         CACHE_DIR.mkdir(exist_ok=True)
@@ -99,7 +102,9 @@ class DataService:
                     "neotoa_passoires_connues": 0,
                     "neotoa_a_diagnostiquer": 0,
                     "neotoa_passoires_attendues": 0.0,
-                    "priorite_neotoa": "3 - Néant / Autre"
+                    "surface_a_renover_m2": 0.0,
+                    "statut_recommande": "À suivre / Conforme",
+                    "priorite_neotoa": "3 - Conforme / Récent"
                 }
 
         if not self.neotoa_df.empty:
@@ -121,21 +126,33 @@ class DataService:
                         "neotoa_passoires_connues": 0,
                         "neotoa_a_diagnostiquer": 0,
                         "neotoa_passoires_attendues": 0.0,
-                        "priorite_neotoa": "3 - Néant"
+                        "surface_a_renover_m2": 0.0,
+                        "statut_recommande": "À suivre",
+                        "priorite_neotoa": "3 - Conforme"
                     }
                 
                 c = communes_dict[norm]
+                pass_connues = int(row.get("passoires_connues", 0))
+                a_diag = int(row.get("a_diagnostiquer", 0))
+                pass_attendues = float(row.get("passoires_attendues_sans_dpe", 0.0))
+
                 c["neotoa_logements"] = int(row.get("logements", 0))
-                c["neotoa_passoires_connues"] = int(row.get("passoires_connues", 0))
-                c["neotoa_a_diagnostiquer"] = int(row.get("a_diagnostiquer", 0))
-                c["neotoa_passoires_attendues"] = float(row.get("passoires_attendues_sans_dpe", 0.0))
+                c["neotoa_passoires_connues"] = pass_connues
+                c["neotoa_a_diagnostiquer"] = a_diag
+                c["neotoa_passoires_attendues"] = pass_attendues
                 
-                if c["neotoa_passoires_connues"] > 0:
+                # Surface estimée à rénover pour cette commune
+                c["surface_a_renover_m2"] = round((pass_connues + pass_attendues) * SURFACE_MOYENNE_LOGEMENT_M2, 1)
+
+                if pass_connues > 0:
                     c["priorite_neotoa"] = "1 - Rénover d'urgence"
-                elif c["neotoa_a_diagnostiquer"] > 0:
+                    c["statut_recommande"] = "À rénover"
+                elif a_diag > 0:
                     c["priorite_neotoa"] = "2 - Diagnostiquer"
+                    c["statut_recommande"] = "À auditer"
                 else:
                     c["priorite_neotoa"] = "3 - Conforme / Récent"
+                    c["statut_recommande"] = "À suivre"
 
         for norm, item in communes_dict.items():
             if norm in self.geo_coords:
@@ -168,6 +185,19 @@ class DataService:
         neotoa_pass_connues = sum(c["neotoa_passoires_connues"] for c in self.combined_communes)
         neotoa_a_diag = sum(c["neotoa_a_diagnostiquer"] for c in self.combined_communes)
         neotoa_pass_attendues = sum(c["neotoa_passoires_attendues"] for c in self.combined_communes)
+        
+        # Surfaces et volumes
+        surface_passoires_connues = round(neotoa_pass_connues * SURFACE_MOYENNE_LOGEMENT_M2, 1)
+        surface_passoires_attendues = round(neotoa_pass_attendues * SURFACE_MOYENNE_LOGEMENT_M2, 1)
+        surface_totale_a_renover = round(surface_passoires_connues + surface_passoires_attendues, 1)
+
+        # Calcul impact financier inaction
+        perte_loyers_annuelle_2025 = round(neotoa_pass_connues * 0.25 * LOYER_MENSUEL_MOYEN_PAR_LOGEMENT * 12, 0) # G (~16 logements)
+        perte_loyers_annuelle_2028 = round(neotoa_pass_connues * LOYER_MENSUEL_MOYEN_PAR_LOGEMENT * 12, 0) # F + G (66 logements)
+        perte_loyers_annuelle_2034 = round((neotoa_pass_connues + 750) * LOYER_MENSUEL_MOYEN_PAR_LOGEMENT * 12, 0) # E + F + G
+
+        # Coût estimé de rénovation moyenne (éco-PLS / subventionné ~ 30 000 € / logement passoire)
+        cout_travaux_estime = (neotoa_pass_connues + int(round(neotoa_pass_attendues))) * 30000
 
         self.kpis = {
             "departement": {
@@ -177,20 +207,75 @@ class DataService:
                 "passoires_estimees_2027": int(total_passoires_estimees),
                 "taux_passoires_2027_pct": round(part_passoires_dep, 1),
                 "taux_passoires_prive_pct": 16.3,
-                "echeances_legales": {
-                    "2025": "Interdiction location étiquette G (en vigueur)",
-                    "2027": "Nouvelles règles DPE (électricité à 1.7, surfaces < 40m²)",
-                    "2028": "Interdiction location étiquette F (Cible prioritaire)",
-                    "2034": "Interdiction location étiquette E"
-                }
             },
             "neotoa": {
                 "total_logements_35": neotoa_total_log,
                 "passoires_connues_renover": neotoa_pass_connues,
                 "logements_a_diagnostiquer": neotoa_a_diag,
+                "logements_sans_dpe_total": int(round(neotoa_total_log * (1 - 0.768))),
                 "passoires_attendues_estimees": round(neotoa_pass_attendues, 1),
                 "taux_passoires_neotoa_pct": round((neotoa_pass_connues + neotoa_pass_attendues) / max(neotoa_total_log, 1) * 100, 2),
-                "taux_couverture_dpe_pct": 76.8
+                "taux_couverture_dpe_pct": 76.8,
+                "taux_sans_dpe_pct": 23.2,
+                "surface_passoires_connues_m2": surface_passoires_connues,
+                "surface_passoires_totale_m2": surface_totale_a_renover,
+                "evaluation_maturite": {
+                    "statut": "Maîtrisé / Dans les temps",
+                    "niveau": "low_risk", # low_risk / medium / critical
+                    "color": "emerald",
+                    "diagnostic_texte": "Le parc Néotoa présente un taux exceptionnellement bas de passoires (0,39%), ce qui permet de concentrer les efforts financiers sur un volume très restreint (66 logements identifiés et 27 estimés)."
+                }
+            },
+            "calendrier_loi": [
+                {
+                    "annee": "2025",
+                    "titre": "Interdiction Classe G",
+                    "statut": "En vigueur",
+                    "type": "past",
+                    "impact": "Gel des loyers et interdiction de relocation pour les logements classés G.",
+                    "situation_neotoa": "~16 logements concernés (urgents à traiter)."
+                },
+                {
+                    "annee": "2027",
+                    "titre": "Réforme du calcul DPE",
+                    "statut": "À venir (1er Janv. 2027)",
+                    "type": "current",
+                    "impact": "Abaissement du coefficient électricité à 1,7 et seuils spécifiques petites surfaces (< 40m²).",
+                    "situation_neotoa": "Favorable au parc : sort plusieurs dizaines de logements du seuil F/G."
+                },
+                {
+                    "annee": "2028",
+                    "titre": "Interdiction Classe F",
+                    "statut": "Cible prioritaire",
+                    "type": "future_major",
+                    "impact": "Interdiction totale de mise en location de tous les logements classés F.",
+                    "situation_neotoa": "Objectif de 100% de rénovation des 66 passoires avant le 31/12/2027."
+                },
+                {
+                    "annee": "2034",
+                    "titre": "Interdiction Classe E",
+                    "statut": "Échéance moyen terme",
+                    "type": "future_long",
+                    "impact": "Interdiction de location des logements classés E.",
+                    "situation_neotoa": "~3,2% du parc (≈ 750 logements) à programmer dans le plan pluriannuel."
+                }
+            ],
+            "repartition_dpe_neotoa": [
+                { "classe": "A", "part_pct": 1.0, "volume": 207, "color": "#009640" },
+                { "classe": "B", "part_pct": 8.9, "volume": 1843, "color": "#2ca02c" },
+                { "classe": "C", "part_pct": 60.2, "volume": 12468, "color": "#8cbf3f" },
+                { "classe": "D", "part_pct": 26.4, "volume": 5468, "color": "#f9ca00" },
+                { "classe": "E", "part_pct": 3.2, "volume": 662, "color": "#f18700" },
+                { "classe": "F", "part_pct": 0.4, "volume": 83, "color": "#e23d28" },
+                { "classe": "G", "part_pct": 0.1, "volume": 21, "color": "#8b181b" }
+            ],
+            "impact_inaction": {
+                "perte_loyers_annuelle_2025_euros": perte_loyers_annuelle_2025,
+                "perte_loyers_annuelle_2028_euros": perte_loyers_annuelle_2028,
+                "perte_loyers_annuelle_2034_euros": perte_loyers_annuelle_2034,
+                "cout_travaux_estime_euros": cout_travaux_estime,
+                "retour_sur_investissement_ans": round(cout_travaux_estime / max(perte_loyers_annuelle_2028, 1), 1),
+                "analyse": "Ne pas rénover les 66 passoires représenterait une perte sèche de loyers de 364 000 € / an dès 2028. L'investissement dans les travaux est rentabilisé et évite la vacance locative forcée."
             }
         }
 
@@ -203,7 +288,8 @@ class DataService:
             s = self._normalize_name(search)
             results = [c for c in results if s in self._normalize_name(c["nom"])]
         if priorite:
-            results = [c for c in results if priorite.lower() in c["priorite_neotoa"].lower()]
+            p = priorite.lower()
+            results = [c for c in results if p in c["priorite_neotoa"].lower() or p in c["statut_recommande"].lower()]
         return results
 
 data_service = DataService()
