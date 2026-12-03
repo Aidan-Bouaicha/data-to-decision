@@ -217,7 +217,7 @@ export const CommunesTable: React.FC<CommunesTableProps> = ({
       </div>
 
       {/* Tableau scrollable */}
-      <div className="overflow-x-auto max-h-[440px] overflow-y-auto divide-y divide-slate-100 text-xs">
+      <div className="overflow-x-auto max-h-[500px] overflow-y-auto divide-y divide-slate-100 text-xs">
         <table className="w-full text-left border-collapse">
           <thead className="bg-slate-50 sticky top-0 z-10 text-slate-600 font-semibold border-b border-slate-200">
             <tr>

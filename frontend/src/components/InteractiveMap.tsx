@@ -143,7 +143,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   }, [selectedCommune]);
 
   return (
-    <div className="relative w-full h-[540px] bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <div className="relative w-full h-[460px] bg-white rounded-xl shadow-xs border border-slate-200/90 overflow-hidden">
       <div ref={mapContainerRef} className="w-full h-full" />
       
       {/* Légende flottante */}
